@@ -1,0 +1,429 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Journal's - Interactive Book</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Load Font Dynamix */
+        @font-face {
+            font-family: 'Dynamix';
+            src: url('Dynamix.ttf');
+            font-display: swap;
+        }
+
+        :root {
+            --paper-white: #ffffff;
+            --ink-black: #121212;
+            --accent-green: #7d8f85;
+            --page-edge: #e8e8e3;
+        }
+
+        body {
+            background-color: #f7f7f5;
+            color: var(--ink-black);
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Watermark Premium */
+        .watermark {
+            font-family: 'Dynamix', sans-serif;
+            font-size: clamp(2.5rem, 8vw, 4rem);
+            color: var(--ink-black);
+            text-align: center;
+            margin-bottom: 0.5rem;
+            letter-spacing: -1px;
+            opacity: 0.9;
+        }
+
+        /* Cover Buku Dashboard */
+        .book-container {
+            perspective: 1500px;
+        }
+
+        .book-item {
+            background: var(--paper-white);
+            border-radius: 4px 15px 15px 4px;
+            box-shadow: 10px 10px 25px rgba(0,0,0,0.05);
+            border: 1px solid #ddd;
+            position: relative;
+            transition: all 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+            height: 320px;
+            padding: 2.5rem;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Garis Tulang Buku */
+        .book-item::before {
+            content: '';
+            position: absolute;
+            left: 12px;
+            top: 0;
+            bottom: 0;
+            width: 3px;
+            background: rgba(0,0,0,0.05);
+            box-shadow: 2px 0 5px rgba(0,0,0,0.02);
+        }
+
+        .book-item:hover {
+            transform: rotateY(-12deg) scale(1.03);
+            box-shadow: 30px 30px 60px rgba(0,0,0,0.1);
+        }
+
+        /* Lembaran Kertas */
+        .paper-view {
+            background: white;
+            min-height: 85vh;
+            border-radius: 2px;
+            box-shadow: 0 0 2px rgba(0,0,0,0.1), 0 10px 30px rgba(0,0,0,0.05);
+            padding: 4rem 3rem;
+            position: relative;
+            background-image: linear-gradient(#e5e5e5 1px, transparent 1px);
+            background-size: 100% 2.8rem;
+            line-height: 2.8rem;
+        }
+
+        .paper-stack-effect {
+            position: relative;
+            z-index: 10;
+        }
+
+        .paper-stack-effect::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: #fff;
+            border: 1px solid #eee;
+            transform: rotate(1deg);
+            z-index: -1;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.02);
+        }
+
+        /* Interactive Canvases */
+        #top-canvas, #bottom-canvas {
+            position: fixed;
+            left: 0;
+            width: 100%;
+            pointer-events: none;
+            z-index: 1;
+        }
+        #top-canvas { top: 0; height: 200px; }
+        #bottom-canvas { bottom: 0; height: 250px; }
+
+        .btn-action {
+            background: var(--ink-black);
+            color: white;
+            padding: 1rem 2rem;
+            border-radius: 12px;
+            font-weight: 700;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .btn-action:hover {
+            transform: translateY(-2px);
+            background: var(--accent-green);
+        }
+
+        .hidden { display: none; }
+
+        @keyframes paperFadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .animate-paper { animation: paperFadeIn 0.6s ease forwards; }
+    </style>
+</head>
+<body class="p-0 m-0">
+
+    <!-- Animasi Bagian Atas -->
+    <canvas id="top-canvas"></canvas>
+
+    <div class="max-w-5xl mx-auto px-6 py-16 relative z-10">
+        
+        <!-- Dashboard / Rak Buku -->
+        <div id="dashboardView">
+            <header class="mb-20">
+                <h1 class="watermark">My Journal's</h1>
+                <p class="text-center text-[10px] font-bold tracking-[0.5em] text-zinc-400 uppercase">Interactive Study Hub</p>
+            </header>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-12" id="folderGrid">
+                <!-- Data Mapel -->
+            </div>
+
+            <div class="flex justify-center mt-24">
+                <button onclick="openModal('folder')" class="btn-action">
+                    + Buka Mapel Baru
+                </button>
+            </div>
+        </div>
+
+        <!-- Detail Halaman Kertas -->
+        <div id="materiView" class="hidden animate-paper">
+            <div class="flex justify-between items-end mb-12">
+                <button onclick="closeBook()" class="text-xs font-black tracking-widest text-zinc-400 hover:text-black transition-all">
+                    ← TUTUP BUKU
+                </button>
+                <div class="text-right">
+                    <h2 id="activeSubject" class="text-4xl font-bold tracking-tighter">MAPEL</h2>
+                    <p class="text-[9px] font-bold text-accent-green tracking-widest">HALAMAN CATATAN</p>
+                </div>
+            </div>
+
+            <div class="paper-stack-effect">
+                <div class="paper-view" id="contentArea">
+                    <!-- Tulisan muncul di sini -->
+                </div>
+            </div>
+
+            <div class="fixed bottom-12 left-0 right-0 flex justify-center gap-4 z-50">
+                <button onclick="openModal('materi')" class="btn-action bg-zinc-800">
+                    + Tambah Catatan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Animasi Bagian Bawah -->
+    <canvas id="bottom-canvas"></canvas>
+
+    <!-- Modal Box -->
+    <div id="modalOverlay" class="fixed inset-0 bg-white/80 backdrop-blur-md hidden z-[1000] items-center justify-center p-6">
+        <div class="bg-white border border-gray-100 p-10 rounded-[32px] shadow-2xl w-full max-w-md">
+            <h2 id="modalTitle" class="text-2xl font-bold mb-8">Buat Baru</h2>
+            
+            <div id="folderForm" class="hidden">
+                <input type="text" id="mapelName" class="w-full bg-gray-50 border p-4 rounded-xl outline-none" placeholder="Contoh: Matematika">
+            </div>
+
+            <div id="materiForm" class="hidden">
+                <label class="text-[10px] font-bold text-gray-400 block mb-2 uppercase">Scan Gambar (AI)</label>
+                <input type="file" id="fileInput" accept="image/*" class="mb-6 block w-full text-sm">
+                
+                <label class="text-[10px] font-bold text-gray-400 block mb-2 uppercase">Tulis Manual</label>
+                <textarea id="manualText" rows="5" class="w-full bg-gray-50 border p-4 rounded-xl outline-none text-sm" placeholder="Ketik rangkuman materi..."></textarea>
+            </div>
+
+            <div id="loadingUI" class="hidden py-4 text-center">
+                <div class="animate-bounce inline-block text-accent-green">● ● ●</div>
+                <p class="text-[10px] font-bold mt-2">AI SEDANG BEKERJA...</p>
+            </div>
+
+            <div class="flex gap-4 mt-10">
+                <button onclick="closeModal()" class="flex-1 text-sm font-bold text-gray-400">BATAL</button>
+                <button onclick="saveData()" class="flex-[2] btn-action py-3">SIMPAN</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // -- ANIMASI INTERAKTIF (JS) --
+        const topCanvas = document.getElementById('top-canvas');
+        const botCanvas = document.getElementById('bottom-canvas');
+        const tCtx = topCanvas.getContext('2d');
+        const bCtx = botCanvas.getContext('2d');
+
+        let particles = [];
+        let mouse = { x: null, y: null };
+
+        function resize() {
+            topCanvas.width = botCanvas.width = window.innerWidth;
+            topCanvas.height = 200;
+            botCanvas.height = 250;
+        }
+
+        window.addEventListener('resize', resize);
+        window.addEventListener('mousemove', (e) => { mouse.x = e.x; mouse.y = e.y; });
+        resize();
+
+        class InkParticle {
+            constructor(isTop) {
+                this.isTop = isTop;
+                this.x = Math.random() * window.innerWidth;
+                this.y = isTop ? Math.random() * 200 : Math.random() * 250;
+                this.size = Math.random() * 3 + 1;
+                this.speedX = Math.random() * 1 - 0.5;
+                this.speedY = Math.random() * 1 - 0.5;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if(this.x < 0 || this.x > window.innerWidth) this.speedX *= -1;
+                
+                // Mouse Interaction
+                let dx = mouse.x - this.x;
+                let dy = (this.isTop ? mouse.y : mouse.y - (window.innerHeight - 250)) - this.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                if(dist < 100) {
+                    this.x -= dx * 0.02;
+                    this.y -= dy * 0.02;
+                }
+            }
+            draw(ctx) {
+                ctx.fillStyle = 'rgba(125, 143, 133, 0.15)';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function initParticles() {
+            for(let i=0; i<30; i++) particles.push(new InkParticle(true));
+            for(let i=0; i<40; i++) particles.push(new InkParticle(false));
+        }
+
+        function animate() {
+            tCtx.clearRect(0, 0, topCanvas.width, topCanvas.height);
+            bCtx.clearRect(0, 0, botCanvas.width, botCanvas.height);
+            
+            particles.forEach(p => {
+                p.update();
+                p.draw(p.isTop ? tCtx : bCtx);
+            });
+            requestAnimationFrame(animate);
+        }
+
+        initParticles();
+        animate();
+
+        // -- LOGIKA APLIKASI --
+        const apiKey = "";
+        let database = JSON.parse(localStorage.getItem('my_journal_v3')) || {};
+        let activeSub = "";
+        let currentMode = "";
+
+        function openModal(mode) {
+            currentMode = mode;
+            document.getElementById('modalOverlay').style.display = 'flex';
+            document.getElementById('folderForm').classList.toggle('hidden', mode !== 'folder');
+            document.getElementById('materiForm').classList.toggle('hidden', mode !== 'materi');
+            document.getElementById('modalTitle').innerText = mode === 'folder' ? 'Mapel Baru' : 'Catat Materi';
+        }
+
+        function closeModal() {
+            document.getElementById('modalOverlay').style.display = 'none';
+            document.getElementById('loadingUI').classList.add('hidden');
+        }
+
+        function saveData() {
+            if(currentMode === 'folder') {
+                const name = document.getElementById('mapelName').value.trim();
+                if(name && !database[name]) {
+                    database[name] = [];
+                    sync(); renderFolders(); closeModal();
+                }
+            } else {
+                const file = document.getElementById('fileInput').files[0];
+                const text = document.getElementById('manualText').value.trim();
+                if(file) processAI(file);
+                else if(text) {
+                    database[activeSub].push({ content: text, date: new Date().toLocaleDateString('id-ID') });
+                    sync(); renderMateri(); closeModal();
+                }
+            }
+        }
+
+        async function processAI(file) {
+            document.getElementById('loadingUI').classList.remove('hidden');
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = async () => {
+                const base64 = reader.result.split(',')[1];
+                try {
+                    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [
+                                { text: "Rangkum foto catatan sekolah ini jadi teks poin-poin ringkas." },
+                                { inlineData: { mimeType: file.type, data: base64 } }
+                            ]}]
+                        })
+                    });
+                    const d = await res.json();
+                    const text = d.candidates[0].content.parts[0].text;
+                    database[activeSub].push({ content: text, date: new Date().toLocaleDateString('id-ID'), ai: true });
+                    sync(); renderMateri(); closeModal();
+                } catch(e) { alert("AI Error!"); closeModal(); }
+            };
+        }
+
+        function renderFolders() {
+            const grid = document.getElementById('folderGrid');
+            grid.innerHTML = '';
+            Object.keys(database).forEach(name => {
+                grid.innerHTML += `
+                    <div class="book-container">
+                        <div class="book-item" onclick="openBook('${name}')">
+                            <div class="flex justify-between">
+                                <span class="text-[8px] font-black tracking-widest text-zinc-300">STUDY VOL.1</span>
+                                <div class="w-6 h-6 border rounded-full flex items-center justify-center text-[8px] font-bold">7</div>
+                            </div>
+                            <div>
+                                <h3 class="text-2xl font-bold tracking-tight">${name}</h3>
+                                <p class="text-[9px] font-bold text-zinc-400 uppercase mt-1">${database[name].length} Catatan</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function openBook(name) {
+            activeSub = name;
+            document.getElementById('dashboardView').classList.add('hidden');
+            document.getElementById('materiView').classList.remove('hidden');
+            document.getElementById('activeSubject').innerText = name;
+            renderMateri();
+        }
+
+        function closeBook() {
+            document.getElementById('dashboardView').classList.remove('hidden');
+            document.getElementById('materiView').classList.add('hidden');
+            renderFolders();
+        }
+
+        function renderMateri() {
+            const area = document.getElementById('contentArea');
+            area.innerHTML = '';
+            if(!database[activeSub].length) {
+                area.innerHTML = '<p class="text-center py-20 text-gray-300 italic">Buku ini masih kosong...</p>';
+                return;
+            }
+            database[activeSub].forEach((m, i) => {
+                area.innerHTML += `
+                    <div class="mb-12 relative group">
+                        <div class="flex justify-between text-[9px] font-bold text-zinc-400 mb-2 uppercase">
+                            <span>ENTRY #${i+1} • ${m.ai ? 'AI SCAN' : 'MANUAL'}</span>
+                            <span>${m.date}</span>
+                        </div>
+                        <div class="text-zinc-600 text-sm">${m.content}</div>
+                        <button onclick="deleteMateri(${i})" class="text-red-200 text-[8px] font-bold uppercase mt-4 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">Hapus Catatan</button>
+                    </div>
+                `;
+            });
+        }
+
+        function deleteMateri(i) {
+            database[activeSub].splice(i, 1);
+            sync(); renderMateri();
+        }
+
+        function sync() { localStorage.setItem('my_journal_v3', JSON.stringify(database)); }
+
+        renderFolders();
+    </script>
+</body>
+</html>
+
+```
